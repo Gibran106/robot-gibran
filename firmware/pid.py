@@ -9,13 +9,20 @@ class PID:
 
     def compute(self, setpoint, measurement, dt):
         error = setpoint - measurement
-        self.integral += error * dt
         derivative = 0.0
         if self.prev_error is not None:
             derivative = (error - self.prev_error) / dt
         self.prev_error = error
-        output = (self.kp * error + self.ki * self.integral
+
+        new_integral = self.integral + error * dt
+        output = (self.kp * error + self.ki * new_integral
                   + self.kd * derivative)
-        if self.output_limit is not None:
-            output = max(-self.output_limit, min(self.output_limit, output))
+
+        if self.output_limit is not None and abs(output) > self.output_limit:
+            # Anti-windup: integral ditahan saat output jenuh searah error
+            if error * output < 0:
+                self.integral = new_integral
+            return max(-self.output_limit, min(self.output_limit, output))
+
+        self.integral = new_integral
         return output
